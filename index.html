@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智能晚餐餐費與備餐管家</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            cream: {
+              50: '#FDFBF7',
+              100: '#F6F2E9',
+              200: '#EAE2D0',
+            },
+            emerald: {
+              50: '#ECFDF5',
+              100: '#D1FAE5',
+              500: '#10B981',
+              600: '#059669',
+              700: '#047857',
+            },
+            amber: {
+              50: '#FFFBEB',
+              100: '#FEF3C7',
+              500: '#F59E0B',
+              600: '#D97706',
+              700: '#B45309',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FDFBF7;
+      color: #1E293B;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F6F2E9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .nav-pill-active {
+      background-color: #059669;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25);
+    }
+    .mode-card-active {
+      border-color: #059669;
+      background-color: #ECFDF5;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.12);
+    }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .animate-pulse-soft {
+      animation: pulseSoft 2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
+    <div class="bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-medium max-w-[90vw]">
+      <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 shrink-0"></i>
+      <span id="toast-message">操作成功</span>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-cream-200">
+      <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl mb-4">
+        <i class="fa-solid fa-rotate-left"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-800 mb-2">重置為預設精算值？</h3>
+      <p class="text-sm text-slate-600 leading-relaxed mb-6">
+        這將恢復 $4,500 預算、四大通路預設價格、7 天循環菜單與冰箱庫存設定。
+      </p>
+      <div class="flex gap-3">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm transition cursor-pointer">
+          取消
+        </button>
+        <button id="modal-confirm-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-medium text-sm shadow-sm transition cursor-pointer">
+          確定重置
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-cream-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-robot text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight">智能晚餐餐費與備餐管家</h1>
+            <span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <i class="fa-solid fa-sparkles text-[9px]"></i> AI 精算版
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">2人晚餐・無魚(僅蝦仁/吻仔魚/蛤蜊)・6種耐放蔬菜・每餐2杯米</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="exportLineShoppingList()" class="py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-brands fa-line text-base"></i>
+          <span>複製 LINE 清單</span>
+        </button>
+        <button onclick="openResetModal()" class="py-2 px-3 rounded-xl bg-cream-100 hover:bg-cream-200 text-slate-700 text-xs sm:text-sm font-medium transition flex items-center gap-1.5 cursor-pointer" title="重置為預設精算值">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span class="hidden sm:inline">重置為預設精算值</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Top Smart Dashboard & Budget Optimizer -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Left: 4 KPI Cards + Editable Target -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <!-- Monthly Budget -->
+          <div class="bg-white rounded-2xl p-3.5 border border-cream-200 shadow-xs">
+            <label for="input-budget" class="text-xs text-slate-500 font-medium block mb-1">每月總預算 ($)</label>
+            <input id="input-budget" type="number" min="1000" step="100" value="4500"
+              oninput="handleBudgetInput(this.value)"
+              class="w-full text-xl font-bold text-slate-800 bg-cream-50 border border-cream-200 rounded-xl px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <div class="text-[11px] text-slate-400 mt-1">雙人 30 頓晚餐</div>
+          </div>
+
+          <!-- Estimated Monthly Spend -->
+          <div class="bg-white rounded-2xl p-3.5 border border-cream-200 shadow-xs flex flex-col justify-between">
+            <span class="text-xs text-slate-500 font-medium">預計採買總花費</span>
+            <div class="text-xl sm:text-2xl font-bold text-emerald-600 my-1" id="kpi-spent">$4,493</div>
+            <div class="text-[11px] text-slate-400">19 項獨立明細加總</div>
+          </div>
+
+          <!-- Remaining Buffer -->
+          <div class="bg-white rounded-2xl p-3.5 border border-cream-200 shadow-xs flex flex-col justify-between">
+            <span class="text-xs text-slate-500 font-medium">剩餘彈性加菜金</span>
+            <div class="text-xl sm:text-2xl font-bold text-emerald-600 my-1" id="kpi-remaining">$7</div>
+            <div class="text-[11px] text-slate-400" id="kpi-remain-status">預算健康零超支</div>
+          </div>
+
+          <!-- Per Person Per Meal -->
+          <div class="bg-white rounded-2xl p-3.5 border border-cream-200 shadow-xs flex flex-col justify-between">
+            <span class="text-xs text-slate-500 font-medium">平均每人每餐</span>
+            <div class="text-xl sm:text-2xl font-bold text-amber-600 my-1" id="kpi-per-meal">$74.9</div>
+            <div class="text-[11px] text-slate-400">雙人每晚約 <span id="kpi-per-night">$150</span></div>
+          </div>
+        </div>
+
+        <!-- Smart Budget Optimizer Card (智能預算瘦身診斷) -->
+        <div id="budget-optimizer-card" class="bg-white rounded-3xl p-4 sm:p-5 border border-cream-200 shadow-xs transition-all">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <div id="optimizer-icon-box" class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-stethoscope text-lg"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="font-bold text-slate-800 text-sm sm:text-base">智能預算瘦身診斷</h2>
+                  <span id="optimizer-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">狀態優良</span>
+                </div>
+                <p id="optimizer-advice" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                  目前每月預留 $240 彈性空間！若想再多存餐費，可點擊右側按鈕自動套用「菜市場增量＋鹹粥替換」省錢方案。
+                </p>
+              </div>
+            </div>
+
+            <button id="btn-smart-optimize" onclick="runSmartBudgetOptimizer()"
+              class="py-2.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-2 cursor-pointer shrink-0">
+              <span>🪄 一鍵智能調降預算</span>
+            </button>
+          </div>
+          <!-- Optimization Log Output -->
+          <div id="optimizer-log" class="hidden mt-3 pt-3 border-t border-cream-100 text-xs text-slate-600 bg-amber-50/60 rounded-xl p-3 space-y-1">
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Channel Structure & Rice/Egg Smart Meter -->
+      <div class="lg:col-span-5 bg-white rounded-3xl p-5 border border-cream-200 shadow-xs flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2">
+              <i class="fa-solid fa-chart-pie text-emerald-600"></i>
+              四大通路花費結構
+            </h2>
+            <span id="budget-ratio-text" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">95% 預算使用率</span>
+          </div>
+
+          <div class="w-full h-3 bg-cream-100 rounded-full overflow-hidden mb-4 p-0.5 border border-cream-200">
+            <div id="budget-progress-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 95%"></div>
+          </div>
+
+          <div id="channel-bars" class="space-y-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Rice & Egg Smart Tracker -->
+        <div class="mt-4 pt-3 border-t border-cream-100 grid grid-cols-2 gap-2.5 text-xs">
+          <div class="bg-cream-50 rounded-2xl p-2.5 border border-cream-200/80">
+            <div class="font-bold text-slate-700 flex items-center gap-1.5">
+              <i class="fa-solid fa-bowl-rice text-amber-600"></i>
+              <span>白米智能換算</span>
+            </div>
+            <p class="text-slate-500 mt-1 leading-snug" id="rice-meter-text">
+              本週吃 4 餐白飯＋1 餐鹹粥 ＝ <strong>9 杯米</strong>（月需 2 包 5 斤米 $398）
+            </p>
+          </div>
+          <div class="bg-cream-50 rounded-2xl p-2.5 border border-cream-200/80">
+            <div class="font-bold text-slate-700 flex items-center gap-1.5">
+              <i class="fa-solid fa-egg text-amber-500"></i>
+              <span>散裝蛋精算</span>
+            </div>
+            <p class="text-slate-500 mt-1 leading-snug">
+              菜市場 52.5 元/斤，每週買 2 斤（約 20 顆 / $105），平均每顆只要 5.2 元。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Smart Navigation Bar (4 Core Modules) -->
+    <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-cream-100 p-1.5 rounded-2xl border border-cream-200">
+      <button id="tab-btn-menu" onclick="switchTab('menu')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition nav-pill-active flex items-center justify-center gap-2 cursor-pointer">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+        <span>✨ 智能排餐管家</span>
+      </button>
+      <button id="tab-btn-fridge" onclick="switchTab('fridge')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-2 cursor-pointer">
+        <i class="fa-solid fa-snowflake"></i>
+        <span>🔍 冰箱剩菜配對</span>
+      </button>
+      <button id="tab-btn-shopping" onclick="switchTab('shopping')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-2 cursor-pointer">
+        <i class="fa-solid fa-list-check"></i>
+        <span>🛒 菜單連動清單</span>
+      </button>
+      <button id="tab-btn-budget" onclick="switchTab('budget')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-2 cursor-pointer">
+        <i class="fa-solid fa-calculator"></i>
+        <span>💰 分通路採買帳本</span>
+      </button>
+    </nav>
+
+    <!-- =========================================================
+         MODULE 1: SMART AUTO-MENU GENERATOR (一鍵智能排餐)
+         ========================================================= -->
+    <section id="panel-menu" class="space-y-5">
+      <!-- Mode Selector & Generator Header -->
+      <div class="bg-white rounded-3xl p-5 border border-cream-200 shadow-xs space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-calendar-check text-emerald-600"></i>
+              7 天智能循環晚餐排程
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              嚴格鎖定「無魚海鮮＋6種指定蔬菜＋電磁爐/壓力鍋/微波爐」，點擊切換模式立即生成整週菜單與預估花費。
+            </p>
+          </div>
+
+          <button onclick="generateSmartMenu()" class="py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer shrink-0">
+            <span>✨ 智能重新排餐</span>
+          </button>
+        </div>
+
+        <!-- 3 Smart Modes -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button onclick="selectMenuMode('balanced')" id="mode-btn-balanced" class="text-left p-3.5 rounded-2xl border-2 border-cream-200 hover:border-emerald-400 transition cursor-pointer mode-card-active">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-sm text-slate-800">⚖️ 均衡美味模式</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">標準推薦</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">雞腿、豬肉片、蝦仁、蛤蜊與蛋豆均衡輪替，有湯有菜不單調。</p>
+          </button>
+
+          <button onclick="selectMenuMode('saver')" id="mode-btn-saver" class="text-left p-3.5 rounded-2xl border-2 border-cream-200 hover:border-emerald-400 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-sm text-slate-800">🪙 月底極致省錢模式</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">月省 $450+</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">提高雞蛋、板豆腐、高麗菜與 1 杯米鹹粥比例，減少高單價蝦仁肉類消耗。</p>
+          </button>
+
+          <button onclick="selectMenuMode('fast15')" id="mode-btn-fast15" class="text-left p-3.5 rounded-2xl border-2 border-cream-200 hover:border-emerald-400 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-sm text-slate-800">⚡ 下班極速 15 分鐘模式</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">懶人零油煙</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">最大化「壓力鍋一鍋到底」與「微波爐復熱兩餐制」，減少下班開火洗鍋次數。</p>
+          </button>
+        </div>
+
+        <!-- Weekly Menu Summary Pill Bar -->
+        <div class="bg-cream-50 rounded-2xl p-3.5 border border-cream-200 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+          <div class="flex flex-wrap items-center gap-4">
+            <div>
+              <span class="text-slate-500">本週菜單預估食材費：</span>
+              <span class="font-bold text-emerald-700 text-base" id="menu-weekly-cost">$985</span>
+              <span class="text-slate-400 text-xs">（換算月花費約 <span id="menu-monthly-est">$4,220</span>）</span>
+            </div>
+            <div class="h-4 w-px bg-cream-200 hidden sm:block"></div>
+            <div>
+              <span class="text-slate-500">本週白米消耗：</span>
+              <span class="font-bold text-amber-700" id="menu-weekly-rice">9 杯米</span>
+              <span class="text-slate-400 text-xs">（約 0.48 包 5 斤米）</span>
+            </div>
+          </div>
+          <span class="text-xs text-slate-400"><i class="fa-solid fa-pen mr-1"></i>點擊卡片文字可直接微調菜色</span>
+        </div>
+      </div>
+
+      <!-- 7-Day Menu Cards -->
+      <div id="menu-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- =========================================================
+         MODULE 2: SMART FRIDGE INVENTORY MATCHER (冰箱剩餘食材智能配對)
+         ========================================================= -->
+    <section id="panel-fridge" class="hidden space-y-5">
+      <div class="bg-white rounded-3xl p-5 border border-cream-200 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-temperature-low text-emerald-600"></i>
+              冰箱剩餘食材智能配對
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              勾選目前冰箱裡還剩下的食材，管家會優先搶救快過期葉菜，並針對你的家電推薦今晚料理！
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="clearFridgeSelection()" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition cursor-pointer">
+              全部取消
+            </button>
+            <button onclick="recommendFridgeRecipes()" class="py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+              <span>🔍 智能推薦今晚料理</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Shelf-Life Alert Banner (Dynamic) -->
+        <div id="fridge-shelf-alert" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs sm:text-sm text-amber-800 flex items-start gap-2.5">
+          <i class="fa-solid fa-triangle-exclamation text-amber-500 text-base mt-0.5 shrink-0"></i>
+          <div id="fridge-shelf-alert-text"></div>
+        </div>
+
+        <!-- Ingredient Toggle Chips Grouped -->
+        <div class="space-y-3 pt-1">
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-2">🥬 指定 6 種蔬菜（點擊勾選現有庫存）</div>
+            <div id="fridge-chips-veggies" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-2">🥩 無魚海鮮、肉品與蛋豆類</div>
+            <div id="fridge-chips-proteins" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-2">🍚 主食澱粉</div>
+            <div id="fridge-chips-staples" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recommended Recipes Output -->
+      <div id="fridge-results-container" class="space-y-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- =========================================================
+         MODULE 3: DYNAMIC SHOPPING LIST LINKED TO MENU (菜單連動採買清單)
+         ========================================================= -->
+    <section id="panel-shopping" class="hidden space-y-5">
+      <div class="bg-white rounded-3xl p-5 border border-cream-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-basket-shopping text-emerald-600"></i>
+            菜單連動採買清單（按四大通路自動彙整）
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            根據目前排定的「7天循環晚餐菜單」自動計算本週採買份量與預估金額，逛市場與超市時可直接打勾核對。
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="resetShoppingTicks()" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition cursor-pointer">
+            重置打勾狀態
+          </button>
+          <button onclick="exportLineShoppingList()" class="py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-regular fa-copy"></i>
+            <span>複製清單</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Linked Shopping Channels Grid -->
+      <div id="linked-shopping-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- =========================================================
+         MODULE 4: CHANNEL BUDGET LEDGER (分通路採買帳本)
+         ========================================================= -->
+    <section id="panel-budget" class="hidden space-y-5">
+      <div class="bg-emerald-50/80 border border-emerald-200/70 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm text-emerald-800">
+          <i class="fa-solid fa-circle-info mr-1.5 text-emerald-600"></i>
+          <strong>月度固定開銷精算：</strong>可隨時調整各通路單價與每月購買次數，上方「智能預算瘦身診斷」會即時同步分析。
+        </div>
+        <button onclick="addCustomBudgetItem()" class="py-1.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
+          <i class="fa-solid fa-plus mr-1"></i>新增採買項目
+        </button>
+      </div>
+
+      <div id="budget-ledger-container" class="space-y-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-400 border-t border-cream-200/70 mt-8">
+    智能晚餐餐費與備餐管家 ・ 專為兩人晚餐、無魚海鮮與 6 種指定蔬菜設計（資料自動儲存於瀏覽器）
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. KNOWLEDGE BASE: ALLOWED INGREDIENTS, RECIPES & APPLIANCES
+    // =========================================================================
+    const STORAGE_KEY = 'smart_dinner_butler_v3_monthly_qty';
+
+    const FRIDGE_INGREDIENTS = [
+      // 指定 6 種蔬菜
+      { id: '水蓮', name: '水蓮', category: 'veggies', warn: '【水蓮】保鮮期僅約 3～4 天，建議今晚優先大火快炒吃掉！' },
+      { id: '高麗菜', name: '高麗菜', category: 'veggies', warn: '' },
+      { id: '娃娃菜', name: '娃娃菜', category: 'veggies', warn: '' },
+      { id: '金針菇', name: '金針菇', category: 'veggies', warn: '' },
+      { id: '紅蘿蔔', name: '紅蘿蔔', category: 'veggies', warn: '' },
+      { id: '馬鈴薯', name: '馬鈴薯', category: 'veggies', warn: '' },
+      // 無魚海鮮、肉品與蛋豆類
+      { id: '蝦仁', name: '冷凍蝦仁', category: 'proteins', warn: '' },
+      { id: '蛤蜊', name: '吐沙蛤蜊', category: 'proteins', warn: '【蛤蜊】冷藏建議 2 天內煮完，避免不新鮮或開口！' },
+      { id: '吻仔魚', name: '吻仔魚', category: 'proteins', warn: '' },
+      { id: '雞腿', name: '去骨清雞腿', category: 'proteins', warn: '' },
+      { id: '豬肉片', name: '豬五花/梅花肉片', category: 'proteins', warn: '' },
+      { id: '雞蛋', name: '散裝雞蛋', category: 'proteins', warn: '' },
+      { id: '板豆腐', name: '板豆腐/嫩豆腐', category: 'proteins', warn: '' },
+      // 主食澱粉
+      { id: '白飯', name: '白米（每次2杯）', category: 'staples', warn: '' },
+      { id: '關廟麵', name: '關廟麵/烏龍麵', category: 'staples', warn: '' }
+    ];
+
+    const RECIPE_DATABASE = [
+      {
+        id: 'r_shrimp_egg_lotus',
+        title: '蝦仁滑蛋 ＋ 蒜炒水蓮',
+        modeTags: ['balanced', 'saver', 'fast15'],
+        staple: '白飯（2 杯米）',
+        riceCups: 2,
+        estCost: 135,
+        ingredients: ['蝦仁', '雞蛋', '水蓮', '白飯'],
+        shoppingNeeds: [
+          { channel: '好市多', item: '冷凍去尾生蝦仁（900g）', qty: '15隻' },
+          { channel: '菜市場', item: '水蓮（1把/週）', qty: '1把' },
+          { channel: '菜市場', item: '散裝雞蛋（2斤/週）', qty: '3顆' }
+        ],
+        steps: '1. 蝦仁泡常溫鹽水 5 分鐘退冰擦乾；【電磁爐】大火爆香蒜片快炒水蓮 30 秒起鍋。\n2. 3 顆蛋液加少許水打散，下蝦仁煎半熟後倒入蛋液滑炒至嫩滑即可。'
+      },
+      {
+        id: 'r_curry_chicken',
+        title: '壓力鍋日式雞腿咖哩（一次煮兩餐份）',
+        modeTags: ['balanced', 'saver', 'fast15'],
+        staple: '白飯（2 杯米）',
+        riceCups: 2,
+        estCost: 165,
+        ingredients: ['雞腿', '馬鈴薯', '紅蘿蔔', '白飯'],
+        shoppingNeeds: [
+          { channel: '好市多', item: '去骨清雞腿（6袋裝）', qty: '2袋 (約500g)' },
+          { channel: '菜市場', item: '馬鈴薯（2～3顆/週）', qty: '2顆' },
+          { channel: '菜市場', item: '紅蘿蔔（1～2條/週）', qty: '1條' },
+          { channel: '全聯/家樂福', item: '咖哩塊（1盒/月）', qty: '半盒' }
+        ],
+        steps: '1. 雞腿切塊、馬鈴薯與紅蘿蔔滾刀切大塊放入【壓力鍋】加水蓋過食材。\n2. 設定高壓煮 10 分鐘，洩壓後拌入咖哩塊小火煮稠。\n3. 盛出今晚份量，另一半放涼冷藏留作後天晚餐！'
+      },
+      {
+        id: 'r_curry_reheat_cabbage',
+        title: '微波復熱雞腿咖哩 ＋ 清炒高麗菜',
+        modeTags: ['balanced', 'saver', 'fast15'],
+        staple: '白飯（2 杯米）',
+        riceCups: 2,
+        estCost: 85,
+        ingredients: ['雞腿', '高麗菜', '雞蛋', '白飯'],
+        shoppingNeeds: [
+          { channel: '菜市場', item: '高麗菜（半顆～1顆/週）', qty: '1/3顆' },
+          { channel: '菜市場', item: '散裝雞蛋（2斤/週）', qty: '2顆' }
+        ],
+        steps: '1. 將前天冷藏的咖哩放入【微波爐】中高火加熱 3 分鐘。\n2. 【電磁爐】平底鍋煎 2 顆半熟荷包蛋蓋在咖哩飯上，順便蒜炒一盤高麗菜，10 分鐘開飯！'
+      },
+      {
+        id: 'r_clam_bokchoy_pork',
+        title: '金針菇炒豬五花 ＋ 蛤蜊娃娃菜鮮湯',
+        modeTags: ['balanced', 'fast15'],
+        staple: '關廟麵 / 烏龍麵',
+        riceCups: 0,
+        estCost: 155,
+        ingredients: ['豬肉片', '金針菇', '蛤蜊', '娃娃菜', '關廟麵'],
+        shoppingNeeds: [
+          { channel: '好市多', item: '豬五花 / 梅花肉片（分裝冷凍）', qty: '1份 (250g)' },
+          { channel: '菜市場', item: '吐沙蛤蜊（半斤/週）', qty: '半斤' },
+          { channel: '菜市場', item: '娃娃菜（1袋3顆/週）', qty: '2顆' },
+          { channel: '全聯/家樂福', item: '金針菇（2包/週）', qty: '1包' },
+          { channel: '萬家福/家樂福', item: '關廟麵 / 烏龍麵（1大袋/月）', qty: '2束' }
+        ],
+        steps: '1. 【電磁爐】湯鍋水滾下薑絲、對切娃娃菜煮軟，放入吐沙蛤蜊煮開即關火。\n2. 平底鍋乾煎豬五花逼出油脂，下金針菇與醬油、味醂拌炒收汁，配麵超下飯。'
+      },
+      {
+        id: 'r_whitebait_omelette_pork',
+        title: '高麗菜炒豬肉片 ＋ 吻仔魚金針菇厚烘蛋',
+        modeTags: ['balanced', 'saver'],
+        staple: '白飯（2 杯米）',
+        riceCups: 2,
+        estCost: 130,
+        ingredients: ['豬肉片', '高麗菜', '吻仔魚', '金針菇', '雞蛋', '白飯'],
+        shoppingNeeds: [
+          { channel: '好市多', item: '豬五花 / 梅花肉片（分裝冷凍）', qty: '1份 (200g)' },
+          { channel: '菜市場', item: '吻仔魚（1小盒/週）', qty: '半盒' },
+          { channel: '菜市場', item: '散裝雞蛋（2斤/週）', qty: '3顆' },
+          { channel: '全聯/家樂福', item: '金針菇（2包/週）', qty: '1包' }
+        ],
+        steps: '1. 金針菇切小段與吻仔魚、3 顆蛋液打勻，用【電磁爐】平底鍋中小火煎成雙面金黃烘蛋。\n2. 同鍋爆香蒜頭大火快炒高麗菜與豬肉片，加少許醬油嗆鍋氣。'
+      },
+      {
+        id: 'r_shrimp_congee',
+        title: '壓力鍋高麗菜蝦仁鮮蔬鹹粥（省米清冰箱）',
+        modeTags: ['balanced', 'saver', 'fast15'],
+        staple: '鹹粥（僅需 1 杯米煮一大鍋）',
+        riceCups: 1,
+        estCost: 115,
+        ingredients: ['蝦仁', '高麗菜', '紅蘿蔔', '娃娃菜', '白飯'],
+        shoppingNeeds: [
+          { channel: '好市多', item: '冷凍去尾生蝦仁（900g）', qty: '12隻' },
+          { channel: '菜市場', item: '高麗菜（半顆～1顆/週）', qty: '1/3顆' },
+          { channel: '菜市場', item: '紅蘿蔔（1～2條/週）', qty: '半條' },
+          { channel: '菜市場', item: '娃娃菜（1袋3顆/週）', qty: '1顆' }
+        ],
+        steps: '1. 1 杯生米洗淨加 7 倍水、高麗菜絲、紅蘿蔔絲與娃娃菜放入【壓力鍋】煮 8 分鐘。\n2. 洩壓後開蓋放入蝦仁煮 1 分鐘至變紅，加鹽、白胡椒與香油調味，暖胃又省一半米！'
+      },
+      {
+        id: 'r_dumpling_root_soup',
+        title: '水煮豬肉水餃 ＋ 馬鈴薯紅蘿蔔貢丸/蛋花湯',
+        modeTags: ['balanced', 'saver', 'fast15'],
+        staple: '好市多冷凍水餃（22顆）',
+        riceCups: 0,
+        estCost: 110,
+        ingredients: ['馬鈴薯', '紅蘿蔔', '雞蛋', '關廟麵'],
+        shoppingNeeds: [
+          { channel: '好市多', item: '冷凍豬肉水餃（大包裝）', qty: '22顆' },
+          { channel: '菜市場', item: '馬鈴薯（2～3顆/週）', qty: '1顆' },
+          { channel: '菜市場', item: '紅蘿蔔（1～2條/週）', qty: '半條' }
+        ],
+        steps: '1. 馬鈴薯與紅蘿蔔切小丁放入【壓力鍋】或湯鍋煮軟，打入蛋花與蔥花。\n2. 【電磁爐】煮一鍋滾水下冷凍水餃，點水兩次煮熟撈起，補貨日零油煙輕鬆收尾。'
+      },
+      {
+        id: 'r_tofu_egg_cabbage_saver',
+        title: '紅燒板豆腐雙蛋煲 ＋ 蒜炒高麗菜',
+        modeTags: ['saver', 'fast15'],
+        staple: '白飯（2 杯米）',
+        riceCups: 2,
+        estCost: 75,
+        ingredients: ['板豆腐', '雞蛋', '高麗菜', '白飯'],
+        shoppingNeeds: [
+          { channel: '全聯/家樂福', item: '板豆腐 / 嫩豆腐（1盒/週）', qty: '1盒' },
+          { channel: '菜市場', item: '散裝雞蛋（2斤/週）', qty: '2顆' },
+          { channel: '菜市場', item: '高麗菜（半顆～1顆/週）', qty: '1/3顆' }
+        ],
+        steps: '1. 板豆腐切厚片沾蛋液，用【電磁爐】平底鍋煎至兩面金黃，淋入醬油膏、水與蔥花燜煮入味。\n2. 旁邊快炒一盤脆甜高麗菜，兩人晚餐總成本不到 80 元卻超下飯！'
+      },
+      {
+        id: 'r_whitebait_tofu_soup_bokchoy',
+        title: '吻仔魚板豆腐羹湯 ＋ 醬燒金針菇娃娃菜',
+        modeTags: ['saver', 'fast15'],
+        staple: '白飯（2 杯米）',
+        riceCups: 2,
+        estCost: 85,
+        ingredients: ['吻仔魚', '板豆腐', '金針菇', '娃娃菜', '雞蛋', '白飯'],
+        shoppingNeeds: [
+          { channel: '菜市場', item: '吻仔魚（1小盒/週）', qty: '半盒' },
+          { channel: '全聯/家樂福', item: '板豆腐 / 嫩豆腐（1盒/週）', qty: '1盒' },
+          { channel: '全聯/家樂福', item: '金針菇（2包/週）', qty: '1包' },
+          { channel: '菜市場', item: '娃娃菜（1袋3顆/週）', qty: '2顆' }
+        ],
+        steps: '1. 板豆腐切小丁與吻仔魚煮滾，勾薄芡淋入蛋花做成高鈣豆腐羹。\n2. 【電磁爐】平底鍋將娃娃菜與金針菇煎軟，淋上日式醬油與少許水悶 2 分鐘即成。'
+      },
+      {
+        id: 'r_pressure_pork_potato',
+        title: '壓力鍋馬鈴薯燉豬肉（一鍋兩餐）＋ 燙娃娃菜',
+        modeTags: ['balanced', 'fast15'],
+        staple: '白飯（2 杯米）',
+        riceCups: 2,
+        estCost: 150,
+        ingredients: ['豬肉片', '馬鈴薯', '紅蘿蔔', '娃娃菜', '白飯'],
+        shoppingNeeds: [
+          { channel: '好市多', item: '豬五花 / 梅花肉片（分裝冷凍）', qty: '1份 (300g)' },
+          { channel: '菜市場', item: '馬鈴薯（2～3顆/週）', qty: '2顆' },
+          { channel: '菜市場', item: '紅蘿蔔（1～2條/週）', qty: '1條' },
+          { channel: '菜市場', item: '娃娃菜（1袋3顆/週）', qty: '2顆' }
+        ],
+        steps: '1. 豬肉片、馬鈴薯塊、紅蘿蔔塊加入醬油、味醂、糖與水放入【壓力鍋】高壓 8 分鐘。\n2. 洩壓後開蓋放入娃娃菜燙熟吸湯汁，湯汁淋飯超美味，還可留一半隔天微波復熱。'
+      }
+    ];
+
+    const DEFAULT_STATE = {
+      budget: 4500,
+      menuMode: 'balanced',
+      channels: [
+        {
+          id: 'costco',
+          name: '好市多 Costco（每月總份數）',
+          color: '#3B82F6',
+          badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+          items: [
+            { id: 'c1', name: '去骨清雞腿（6袋裝）', unitPrice: 750, qty: 1, unit: '組', checked: true },
+            { id: 'c2', name: '豬五花 / 梅花肉片（分裝冷凍）', unitPrice: 650, qty: 1, unit: '盒', checked: true },
+            { id: 'c3', name: '冷凍去尾生蝦仁（900g）', unitPrice: 450, qty: 1, unit: '袋', checked: true },
+            { id: 'c4', name: '冷凍豬肉水餃（大包裝）', unitPrice: 150, qty: 1, unit: '袋', checked: true }
+          ]
+        },
+        {
+          id: 'wet_market',
+          name: '菜市場（早市 / 黃昏市場・每月總份數）',
+          color: '#D97706',
+          badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+          items: [
+            { id: 'm1', name: '散裝雞蛋（1斤約10顆，50-55元/斤）', unitPrice: 52.5, qty: 8, unit: '斤', checked: true },
+            { id: 'm2', name: '高麗菜（半顆～1顆）', unitPrice: 65, qty: 4, unit: '顆', checked: true },
+            { id: 'm3', name: '娃娃菜（1袋3顆裝）', unitPrice: 50, qty: 4, unit: '袋', checked: true },
+            { id: 'm4', name: '水蓮', unitPrice: 35, qty: 4, unit: '把', checked: true },
+            { id: 'm5', name: '紅蘿蔔（中大型）', unitPrice: 15, qty: 6, unit: '條', checked: true },
+            { id: 'm6', name: '馬鈴薯（中大型）', unitPrice: 15, qty: 10, unit: '顆', checked: true },
+            { id: 'm7', name: '吐沙蛤蜊（半斤一份）', unitPrice: 50, qty: 4, unit: '份', checked: true },
+            { id: 'm8', name: '吻仔魚（一小盒）', unitPrice: 35, qty: 4, unit: '盒', checked: true },
+            { id: 'm9', name: '蔥、薑、蒜頭（辛香料一份）', unitPrice: 25, qty: 4, unit: '份', checked: true }
+          ]
+        },
+        {
+          id: 'supermarket',
+          name: '全聯 / 家樂福（每月總份數）',
+          color: '#059669',
+          badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          items: [
+            { id: 's1', name: '金針菇（單包）', unitPrice: 15, qty: 8, unit: '包', checked: true },
+            { id: 's2', name: '板豆腐 / 嫩豆腐（單盒）', unitPrice: 20, qty: 4, unit: '盒', checked: true },
+            { id: 's3', name: '咖哩塊（整盒）', unitPrice: 85, qty: 1, unit: '盒', checked: true },
+            { id: 's4', name: '醬油 / 調味料補充', unitPrice: 60, qty: 1, unit: '份', checked: true }
+          ]
+        },
+        {
+          id: 'wanjiafu',
+          name: '萬家福 / 家樂福（主食・每月總份數）',
+          color: '#6366F1',
+          badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+          items: [
+            { id: 'w1', name: '白米（5斤裝）', unitPrice: 199, qty: 2, unit: '包', checked: true },
+            { id: 'w2', name: '關廟麵 / 烏龍麵（大袋裝）', unitPrice: 70, qty: 1, unit: '袋', checked: true }
+          ]
+        }
+      ],
+      weeklyMenu: [
+        { day: '週一', recipeId: 'r_shrimp_egg_lotus', title: '蝦仁滑蛋 ＋ 蒜炒水蓮', staple: '白飯（2 杯米）', riceCups: 2, estCost: 135, steps: RECIPE_DATABASE[0].steps },
+        { day: '週二', recipeId: 'r_curry_chicken', title: '壓力鍋日式雞腿咖哩（一次煮兩餐份）', staple: '白飯（2 杯米）', riceCups: 2, estCost: 165, steps: RECIPE_DATABASE[1].steps },
+        { day: '週三', recipeId: 'r_clam_bokchoy_pork', title: '金針菇炒豬五花 ＋ 蛤蜊娃娃菜鮮湯', staple: '關廟麵 / 烏龍麵', riceCups: 0, estCost: 155, steps: RECIPE_DATABASE[3].steps },
+        { day: '週四', recipeId: 'r_curry_reheat_cabbage', title: '微波復熱雞腿咖哩 ＋ 清炒高麗菜', staple: '白飯（2 杯米）', riceCups: 2, estCost: 85, steps: RECIPE_DATABASE[2].steps },
+        { day: '週五', recipeId: 'r_whitebait_omelette_pork', title: '高麗菜炒豬肉片 ＋ 吻仔魚金針菇厚烘蛋', staple: '白飯（2 杯米）', riceCups: 2, estCost: 130, steps: RECIPE_DATABASE[4].steps },
+        { day: '週六', recipeId: 'r_shrimp_congee', title: '壓力鍋高麗菜蝦仁鮮蔬鹹粥（省米清冰箱）', staple: '鹹粥（僅需 1 杯米煮一大鍋）', riceCups: 1, estCost: 115, steps: RECIPE_DATABASE[5].steps },
+        { day: '週日', recipeId: 'r_dumpling_root_soup', title: '水煮豬肉水餃 ＋ 馬鈴薯紅蘿蔔蛋花湯', staple: '好市多冷凍水餃（22顆）', riceCups: 0, estCost: 110, steps: RECIPE_DATABASE[6].steps }
+      ],
+      fridgeSelected: ['水蓮', '高麗菜', '金針菇', '蝦仁', '雞蛋', '白飯'],
+      shoppingTicks: {}
+    };
+
+    // =========================================================================
+    // 2. STATE & STORAGE
+    // =========================================================================
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.channels) && Array.isArray(parsed.weeklyMenu)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Storage read error:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Storage write error:', e);
+      }
+    }
+
+    // =========================================================================
+    // 3. DASHBOARD & SMART BUDGET OPTIMIZER
+    // =========================================================================
+    function formatMoney(n) {
+      const val = Math.round(n);
+      return (val < 0 ? '-$' : '$') + Math.abs(val).toLocaleString('zh-TW');
+    }
+
+    function getBudgetMetrics() {
+      let totalSpent = 0;
+      const channelBreakdown = state.channels.map(ch => {
+        const sum = ch.items.reduce((acc, it) => it.checked ? acc + (Number(it.unitPrice) || 0) * (Number(it.qty) || 0) : acc, 0);
+        totalSpent += sum;
+        return { id: ch.id, name: ch.name, color: ch.color, total: sum };
+      });
+
+      const budget = Math.max(0, Number(state.budget) || 0);
+      const remaining = budget - totalSpent;
+      const perPersonMeal = totalSpent / 60; // 2 people * 30 dinners
+      const perNight = totalSpent / 30;
+      const ratio = budget > 0 ? Math.round((totalSpent / budget) * 100) : 0;
+
+      return { budget, totalSpent, remaining, perPersonMeal, perNight, ratio, channelBreakdown };
+    }
+
+    function renderDashboard() {
+      const m = getBudgetMetrics();
+      const budgetEl = document.getElementById('input-budget');
+      if (document.activeElement !== budgetEl) budgetEl.value = m.budget;
+
+      document.getElementById('kpi-spent').textContent = formatMoney(m.totalSpent);
+      document.getElementById('kpi-per-meal').textContent = '$' + m.perPersonMeal.toFixed(1);
+      document.getElementById('kpi-per-night').textContent = '$' + Math.round(m.perNight);
+
+      const remainEl = document.getElementById('kpi-remaining');
+      const statusEl = document.getElementById('kpi-remain-status');
+      remainEl.textContent = formatMoney(m.remaining);
+
+      const optCard = document.getElementById('budget-optimizer-card');
+      const optIcon = document.getElementById('optimizer-icon-box');
+      const optBadge = document.getElementById('optimizer-badge');
+      const optAdvice = document.getElementById('optimizer-advice');
+      const optBtn = document.getElementById('btn-smart-optimize');
+
+      if (m.remaining < 0) {
+        remainEl.className = 'text-xl sm:text-2xl font-bold text-red-600 my-1';
+        statusEl.textContent = `超支 ${formatMoney(Math.abs(m.remaining))}！`;
+        optCard.className = 'bg-red-50/40 rounded-3xl p-4 sm:p-5 border-2 border-red-200 shadow-xs transition-all';
+        optIcon.className = 'w-10 h-10 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5';
+        optBadge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 animate-pulse-soft';
+        optBadge.textContent = `超支 ${formatMoney(Math.abs(m.remaining))}`;
+        optAdvice.innerHTML = `偵測到目前採買方案超出預算 <strong>${formatMoney(Math.abs(m.remaining))}</strong>！點擊「一鍵智能調降預算」，系統將自動執行菜市場議價、高麗菜鹹粥替換與蛋豆代肉方案。`;
+        optBtn.className = 'py-2.5 px-4 rounded-2xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-2 cursor-pointer shrink-0';
+      } else {
+        remainEl.className = 'text-xl sm:text-2xl font-bold text-emerald-600 my-1';
+        statusEl.textContent = m.remaining > 0 ? '預算健康零超支' : '精準貼齊預算線';
+        optCard.className = 'bg-white rounded-3xl p-4 sm:p-5 border border-cream-200 shadow-xs transition-all';
+        optIcon.className = 'w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5';
+        optBadge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+        optBadge.textContent = '預算健康';
+        optAdvice.innerHTML = `目前每月預留 <strong>${formatMoney(m.remaining)}</strong> 彈性空間！若想挑戰更極致的省錢存錢目標（或調低上方總預算後測試），可點擊右側一鍵瘦身。`;
+        optBtn.className = 'py-2.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-2 cursor-pointer shrink-0';
+      }
+
+      // Ratio bar
+      const ratioBadge = document.getElementById('budget-ratio-text');
+      const progressBar = document.getElementById('budget-progress-bar');
+      ratioBadge.textContent = `${m.ratio}% 預算使用率`;
+      progressBar.style.width = `${Math.min(100, m.ratio)}%`;
+      if (m.ratio > 100) {
+        ratioBadge.className = 'text-xs font-bold text-red-700 bg-red-50 px-2.5 py-1 rounded-full';
+        progressBar.className = 'h-full rounded-full bg-red-500 transition-all duration-300';
+      } else {
+        ratioBadge.className = 'text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full';
+        progressBar.className = 'h-full rounded-full bg-emerald-500 transition-all duration-300';
+      }
+
+      // Channel breakdown bars
+      const barsContainer = document.getElementById('channel-bars');
+      barsContainer.innerHTML = m.channelBreakdown.map(ch => {
+        const pct = m.totalSpent > 0 ? Math.round((ch.total / m.totalSpent) * 100) : 0;
+        return `
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-medium text-slate-700 flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${ch.color}"></span>
+                ${escapeHtml(ch.name)}
+              </span>
+              <span class="font-bold text-slate-800">${formatMoney(ch.total)} <span class="font-normal text-slate-400">(${pct}%)</span></span>
+            </div>
+            <div class="w-full h-1.5 bg-cream-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background-color: ${ch.color}"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Update rice meter based on active weeklyMenu
+      const weeklyRice = state.weeklyMenu.reduce((sum, d) => sum + (Number(d.riceCups) || 0), 0);
+      const monthlyCups = Math.round(weeklyRice * 4.3);
+      const bagsNeeded = (monthlyCups / 19).toFixed(1);
+      document.getElementById('rice-meter-text').innerHTML =
+        `本週菜單用 <strong>${weeklyRice} 杯米</strong>（月約 ${monthlyCups} 杯 ≒ <strong>${bagsNeeded} 包</strong> 5斤米）`;
+    }
+
+    function handleBudgetInput(val) {
+      const num = parseFloat(val);
+      if (!isNaN(num) && num >= 0) {
+        state.budget = num;
+        saveState();
+        renderDashboard();
+      }
+    }
+
+    // Smart Budget Optimizer Action
+    function runSmartBudgetOptimizer() {
+      const m = getBudgetMetrics();
+      const target = m.budget;
+      const logs = [];
+
+      // Step 1: Shift 1 meat/shrimp meal to Tofu/Egg saver meal in weekly menu
+      selectMenuMode('saver', true);
+      logs.push('✓ <strong>排餐切換為「月底極致省錢模式」：</strong>將其中 1 餐肉類替換為「紅燒板豆腐雙蛋煲」，並保留 1 杯米高麗菜鹹粥。');
+
+      // Step 2: Optimize individual item prices realistically
+      state.channels.forEach(ch => {
+        ch.items.forEach(item => {
+          if (item.id === 'c3' && item.unitPrice > 350) {
+            item.unitPrice = 350;
+            logs.push('✓ <strong>好市多冷凍蝦仁減量分攤：</strong>單次蝦仁用量從 15 隻微調為 10 隻搭配滑蛋，月攤提降至 $350（省 $100）。');
+          }
+          if (item.id === 'm2' && item.unitPrice > 50) {
+            item.unitPrice = 50;
+            logs.push('✓ <strong>黃昏市場高麗菜收攤價：</strong>鎖定收攤前「一籃 50 元」高麗菜，買 4 顆現省 $60。');
+          }
+          if (item.id === 'c2' && item.unitPrice > 550 && getBudgetMetrics().totalSpent > target) {
+            item.unitPrice = 550;
+            logs.push('✓ <strong>豬肉片搭配金針菇增量：</strong>每餐肉片從 250g 調整為 200g＋金針菇增量，月肉品費降至 $550（省 $100）。');
+          }
+        });
+      });
+
+      // Step 3: If still over custom low budget, trim extra seasonings
+      if (getBudgetMetrics().totalSpent > target) {
+        state.channels.forEach(ch => {
+          ch.items.forEach(item => {
+            if (item.id === 's4' && item.unitPrice > 30) {
+              item.unitPrice = 30;
+              logs.push('✓ <strong>調味料補充精簡：</strong>優先消耗現有醬油與調味料，月攤提調降至 $30。');
+            }
+          });
+        });
+      }
+
+      saveState();
+      renderAll();
+
+      const logBox = document.getElementById('optimizer-log');
+      logBox.innerHTML = `<div class="font-bold text-amber-800 mb-1">🪄 智能瘦身已完成以下自動調整：</div>` + logs.map(l => `<div>${l}</div>`).join('');
+      logBox.classList.remove('hidden');
+
+      showToast('已執行智能預算瘦身調整！');
+    }
+
+    // =========================================================================
+    // 4. SMART AUTO-MENU GENERATOR
+    // =========================================================================
+    function selectMenuMode(mode, silent = false) {
+      state.menuMode = mode;
+      ['balanced', 'saver', 'fast15'].forEach(m => {
+        const btn = document.getElementById(`mode-btn-${m}`);
+        if (btn) {
+          if (m === mode) btn.classList.add('mode-card-active');
+          else btn.classList.remove('mode-card-active');
+        }
+      });
+      generateSmartMenu(silent);
+    }
+
+    function generateSmartMenu(silent = false) {
+      const mode = state.menuMode || 'balanced';
+      const days = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+
+      // Curated smart templates per mode ensuring Day 1 uses 水蓮 (shortest shelf life) and Day 2-4 pairs Pressure Cooker Curry + Microwave Reheat
+      let selectedRecipeIds = [];
+
+      if (mode === 'balanced') {
+        const poolOptions = [
+          ['r_shrimp_egg_lotus', 'r_curry_chicken', 'r_clam_bokchoy_pork', 'r_curry_reheat_cabbage', 'r_whitebait_omelette_pork', 'r_shrimp_congee', 'r_dumpling_root_soup'],
+          ['r_shrimp_egg_lotus', 'r_pressure_pork_potato', 'r_clam_bokchoy_pork', 'r_tofu_egg_cabbage_saver', 'r_whitebait_omelette_pork', 'r_shrimp_congee', 'r_dumpling_root_soup']
+        ];
+        // Alternate between two balanced sets when user clicks re-generate
+        const currentFirst = state.weeklyMenu[1]?.recipeId;
+        selectedRecipeIds = currentFirst === 'r_curry_chicken' ? poolOptions[1] : poolOptions[0];
+      } else if (mode === 'saver') {
+        selectedRecipeIds = [
+          'r_shrimp_egg_lotus',       // Day 1: fresh water lotus + shrimp egg
+          'r_curry_chicken',          // Day 2: pressure cooker curry batch 1
+          'r_tofu_egg_cabbage_saver', // Day 3: ultra-cheap tofu + 2 eggs ($75)
+          'r_curry_reheat_cabbage',   // Day 4: curry batch 2 + cabbage ($85)
+          'r_whitebait_tofu_soup_bokchoy', // Day 5: whitebait tofu soup + bok choy ($85)
+          'r_shrimp_congee',          // Day 6: 1-cup-rice congee ($115)
+          'r_dumpling_root_soup'      // Day 7: dumplings + root soup ($110)
+        ];
+      } else if (mode === 'fast15') {
+        selectedRecipeIds = [
+          'r_shrimp_egg_lotus',       // 10 min stir-fry
+          'r_curry_chicken',          // Pressure cooker 10 min (makes 2 meals)
+          'r_curry_reheat_cabbage',   // Microwave reheat 3 min
+          'r_pressure_pork_potato',   // Pressure cooker 8 min one-pot
+          'r_tofu_egg_cabbage_saver', // 10 min pan-fry
+          'r_shrimp_congee',          // Pressure cooker 8 min dump-and-go
+          'r_dumpling_root_soup'      // Boil dumplings 7 min
+        ];
+      }
+
+      state.weeklyMenu = days.map((day, idx) => {
+        const rId = selectedRecipeIds[idx];
+        const rec = RECIPE_DATABASE.find(r => r.id === rId) || RECIPE_DATABASE[0];
+        return {
+          day,
+          recipeId: rec.id,
+          title: rec.title,
+          staple: rec.staple,
+          riceCups: rec.riceCups,
+          estCost: rec.estCost,
+          steps: rec.steps
+        };
+      });
+
+      saveState();
+      renderMenu();
+      renderLinkedShoppingList();
+      renderDashboard();
+
+      if (!silent) {
+        const modeNames = { balanced: '均衡美味模式', saver: '月底極致省錢模式', fast15: '下班極速 15 分鐘模式' };
+        showToast(`✨ 已依「${modeNames[mode]}」重新生成 7 天晚餐！`);
+      }
+    }
+
+    function renderMenu() {
+      // Sync mode buttons
+      ['balanced', 'saver', 'fast15'].forEach(m => {
+        const btn = document.getElementById(`mode-btn-${m}`);
+        if (btn) {
+          if (m === state.menuMode) btn.classList.add('mode-card-active');
+          else btn.classList.remove('mode-card-active');
+        }
+      });
+
+      let weeklyCost = 0;
+      let weeklyRice = 0;
+
+      const grid = document.getElementById('menu-grid');
+      grid.innerHTML = state.weeklyMenu.map((item, idx) => {
+        weeklyCost += Number(item.estCost) || 0;
+        weeklyRice += Number(item.riceCups) || 0;
+        const isWeekend = idx >= 5;
+
+        return `
+          <div class="bg-white rounded-3xl p-5 border border-cream-200 shadow-xs flex flex-col justify-between hover:border-emerald-300 transition">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-cream-100">
+                <div class="flex items-center gap-2">
+                  <span class="px-3 py-1 rounded-xl font-bold text-sm ${isWeekend ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+                    ${escapeHtml(item.day)}
+                  </span>
+                  <span class="text-xs font-medium text-slate-500 bg-cream-50 px-2.5 py-1 rounded-lg">
+                    預估 $${item.estCost}
+                  </span>
+                </div>
+                <span class="text-xs font-semibold text-amber-700 bg-amber-50/70 px-2.5 py-1 rounded-lg">
+                  <i class="fa-solid fa-bowl-rice mr-1"></i>${escapeHtml(item.staple)}
+                </span>
+              </div>
+
+              <div class="mb-3">
+                <label class="text-[11px] font-bold text-slate-400 block mb-1">晚餐菜色組合（可點擊修改）</label>
+                <input type="text" value="${escapeHtml(item.title)}"
+                  onchange="updateMenuTitle(${idx}, this.value)"
+                  class="w-full font-bold text-slate-800 text-base bg-transparent border-b border-transparent hover:border-cream-200 focus:border-emerald-500 focus:bg-cream-50/50 px-1 py-0.5 rounded-xs focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="bg-cream-50 rounded-2xl p-3 text-xs text-slate-600 leading-relaxed whitespace-pre-line border border-cream-200/70">
+              <div class="font-bold text-emerald-700 mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-fire-burner"></i>
+                <span>家電省時料理步驟：</span>
+              </div>
+              ${escapeHtml(item.steps)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('menu-weekly-cost').textContent = formatMoney(weeklyCost);
+      document.getElementById('menu-monthly-est').textContent = formatMoney(Math.round(weeklyCost * 4.3));
+      document.getElementById('menu-weekly-rice').textContent = `${weeklyRice} 杯米`;
+    }
+
+    function updateMenuTitle(idx, newTitle) {
+      state.weeklyMenu[idx].title = newTitle;
+      saveState();
+      showToast(`已更新${state.weeklyMenu[idx].day}菜色`);
+    }
+
+    // =========================================================================
+    // 5. SMART FRIDGE INVENTORY & LEFTOVER MATCHER
+    // =========================================================================
+    function renderFridgeChips() {
+      const veggiesEl = document.getElementById('fridge-chips-veggies');
+      const proteinsEl = document.getElementById('fridge-chips-proteins');
+      const staplesEl = document.getElementById('fridge-chips-staples');
+
+      const renderGroup = (cat) => FRIDGE_INGREDIENTS.filter(i => i.category === cat).map(ing => {
+        const isSelected = state.fridgeSelected.includes(ing.id);
+        return `
+          <button onclick="toggleFridgeIngredient('${ing.id}')"
+            class="px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+              isSelected
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                : 'bg-cream-50 text-slate-700 border-cream-200 hover:border-emerald-400'
+            }">
+            <i class="fa-solid ${isSelected ? 'fa-check-circle' : 'fa-plus'} text-xs"></i>
+            <span>${escapeHtml(ing.name)}</span>
+          </button>
+        `;
+      }).join('');
+
+      veggiesEl.innerHTML = renderGroup('veggies');
+      proteinsEl.innerHTML = renderGroup('proteins');
+      staplesEl.innerHTML = renderGroup('staples');
+
+      // Check shelf-life warnings
+      const warnings = FRIDGE_INGREDIENTS
+        .filter(i => state.fridgeSelected.includes(i.id) && i.warn)
+        .map(i => i.warn);
+
+      const alertBox = document.getElementById('fridge-shelf-alert');
+      const alertText = document.getElementById('fridge-shelf-alert-text');
+      if (warnings.length > 0) {
+        alertText.innerHTML = `<strong>保鮮期優先提醒：</strong>` + warnings.join(' ');
+        alertBox.classList.remove('hidden');
+      } else {
+        alertBox.classList.add('hidden');
+      }
+    }
+
+    function toggleFridgeIngredient(id) {
+      const idx = state.fridgeSelected.indexOf(id);
+      if (idx >= 0) state.fridgeSelected.splice(idx, 1);
+      else state.fridgeSelected.push(id);
+      saveState();
+      renderFridgeChips();
+      recommendFridgeRecipes(true);
+    }
+
+    function clearFridgeSelection() {
+      state.fridgeSelected = [];
+      saveState();
+      renderFridgeChips();
+      recommendFridgeRecipes(true);
+    }
+
+    function recommendFridgeRecipes(silent = false) {
+      const selected = state.fridgeSelected;
+      const container = document.getElementById('fridge-results-container');
+
+      if (selected.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 border border-cream-200 text-center text-slate-400 text-sm">
+            請先在上方點擊勾選冰箱目前剩下的食材，管家就會立刻為你們配對今晚食譜！
+          </div>
+        `;
+        return;
+      }
+
+      // Score every recipe based on overlap with selected fridge items + priority for perishable items (水蓮, 蛤蜊)
+      const scored = RECIPE_DATABASE.map(rec => {
+        const matched = rec.ingredients.filter(ing => selected.includes(ing));
+        const missing = rec.ingredients.filter(ing => !selected.includes(ing));
+        const matchRatio = matched.length / rec.ingredients.length;
+        let bonus = 0;
+        if (selected.includes('水蓮') && rec.ingredients.includes('水蓮')) bonus += 0.35;
+        if (selected.includes('蛤蜊') && rec.ingredients.includes('蛤蜊')) bonus += 0.3;
+        return { rec, matched, missing, score: matchRatio + bonus };
+      })
+      .filter(item => item.matched.length > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+
+      container.innerHTML = scored.map((item, rank) => {
+        const { rec, matched, missing } = item;
+        const isPerfect = missing.length === 0;
+        return `
+          <div class="bg-white rounded-3xl p-5 border-2 ${isPerfect ? 'border-emerald-400' : 'border-cream-200'} shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-xl text-xs font-bold ${isPerfect ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'}">
+                  ${isPerfect ? '🎯 100% 零採買直接開煮' : `推薦 #${rank + 1}`}
+                </span>
+                <h3 class="font-bold text-slate-800 text-base sm:text-lg">${escapeHtml(rec.title)}</h3>
+              </div>
+              <span class="text-xs font-semibold text-slate-500 bg-cream-50 px-3 py-1 rounded-full border border-cream-200">
+                主食：${escapeHtml(rec.staple)}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="font-semibold text-emerald-700">
+                <i class="fa-solid fa-check mr-1"></i>冰箱已有：${matched.join('、')}
+              </span>
+              ${missing.length > 0
+                ? `<span class="font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">
+                     <i class="fa-solid fa-cart-plus mr-1"></i>只需順路補買：${missing.join('、')}
+                   </span>`
+                : `<span class="font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">不需出門買菜！</span>`
+              }
+            </div>
+
+            <div class="bg-cream-50 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line border border-cream-200/80">
+              <div class="font-bold text-slate-800 mb-1"><i class="fa-solid fa-kitchen-set text-emerald-600 mr-1.5"></i>家電操作步驟：</div>
+              ${escapeHtml(rec.steps)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (!silent) {
+        showToast(`已根據 ${selected.length} 項庫存食材配對出最佳今晚料理！`);
+      }
+    }
+
+    // =========================================================================
+    // 6. DYNAMIC SHOPPING LIST LINKED TO MENU
+    // =========================================================================
+    function buildLinkedShoppingData() {
+      const grouped = {
+        '好市多': [],
+        '菜市場': [],
+        '全聯/家樂福': [],
+        '萬家福/家樂福': []
+      };
+
+      // 整月固定消耗主食與蛋/辛香料（以「一份多少錢 × 整月買幾份」清楚呈現）
+      grouped['萬家福/家樂福'].push({
+        item: '白米（5斤裝 $199/包）',
+        qty: '整月共買 2 包（$398）',
+        sourceDay: '整月主食'
+      });
+      grouped['菜市場'].push({
+        item: '散裝雞蛋（$52.5/斤，1斤約10顆）',
+        qty: '整月共買 8 斤（約80顆 / $420）',
+        sourceDay: '整月常備'
+      });
+      grouped['菜市場'].push({
+        item: '蔥、薑、蒜頭（$25/份）',
+        qty: '整月共買 4 份（$100）',
+        sourceDay: '整月調味'
+      });
+
+      state.weeklyMenu.forEach(dayPlan => {
+        const rec = RECIPE_DATABASE.find(r => r.id === dayPlan.recipeId);
+        if (rec && rec.shoppingNeeds) {
+          rec.shoppingNeeds.forEach(need => {
+            if (need.item.includes('散裝雞蛋')) return; // Already aggregated at 2 jin/week
+            if (!grouped[need.channel]) grouped[need.channel] = [];
+            grouped[need.channel].push({
+              item: need.item,
+              qty: need.qty,
+              sourceDay: dayPlan.day
+            });
+          });
+        }
+      });
+
+      return grouped;
+    }
+
+    function renderLinkedShoppingList() {
+      const grouped = buildLinkedShoppingData();
+      const grid = document.getElementById('linked-shopping-grid');
+
+      const channelStyles = {
+        '好市多': { color: '#3B82F6', subtitle: '冷凍分裝肉品・大包裝蝦仁與水餃' },
+        '菜市場': { color: '#D97706', subtitle: '散裝蔬菜・雞蛋・吐沙蛤蜊與吻仔魚' },
+        '全聯/家樂福': { color: '#059669', subtitle: '冷鏈金針菇・盒裝板豆腐' },
+        '萬家福/家樂福': { color: '#6366F1', subtitle: '5斤白米・關廟麵與咖哩醬料' }
+      };
+
+      grid.innerHTML = Object.keys(grouped).map(chName => {
+        const items = grouped[chName];
+        const style = channelStyles[chName] || { color: '#059669', subtitle: '' };
+
+        const itemsHtml = items.map((it, idx) => {
+          const tickKey = `${chName}_${idx}_${it.item}`;
+          const checked = !!state.shoppingTicks[tickKey];
+          return `
+            <label class="flex items-start justify-between gap-2.5 p-3 rounded-2xl border transition cursor-pointer select-none ${
+              checked ? 'bg-slate-50 border-slate-200 opacity-55' : 'bg-cream-50/70 border-cream-200 hover:border-emerald-400'
+            }">
+              <div class="flex items-start gap-2.5">
+                <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleShoppingTick('${escapeAttr(tickKey)}')"
+                  class="mt-1 w-4 h-4 rounded-sm accent-emerald-600 shrink-0" />
+                <div>
+                  <div class="text-xs sm:text-sm font-semibold text-slate-800 ${checked ? 'line-through' : ''}">${escapeHtml(it.item)}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">用量：${escapeHtml(it.qty)}</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-cream-200 text-slate-500 shrink-0">
+                ${escapeHtml(it.sourceDay)}
+              </span>
+            </label>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-3xl p-5 border border-cream-200 shadow-xs space-y-3">
+            <div class="flex items-center gap-2.5 pb-2.5 border-b border-cream-100">
+              <span class="w-3 h-7 rounded-full" style="background-color: ${style.color}"></span>
+              <div>
+                <h3 class="font-bold text-slate-800 text-base">${escapeHtml(chName)}</h3>
+                <p class="text-xs text-slate-400">${escapeHtml(style.subtitle)}</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              ${itemsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleShoppingTick(key) {
+      state.shoppingTicks[key] = !state.shoppingTicks[key];
+      saveState();
+      renderLinkedShoppingList();
+    }
+
+    function resetShoppingTicks() {
+      state.shoppingTicks = {};
+      saveState();
+      renderLinkedShoppingList();
+      showToast('已重置採買打勾狀態');
+    }
+
+    // =========================================================================
+    // 7. CHANNEL BUDGET LEDGER (EDITABLE MONTHLY EXPENSES)
+    // =========================================================================
+    function renderBudgetLedger() {
+      const container = document.getElementById('budget-ledger-container');
+      container.innerHTML = state.channels.map((ch, cIdx) => {
+        const sub = ch.items.reduce((acc, it) => it.checked ? acc + (Number(it.unitPrice) || 0) * (Number(it.qty) || 0) : acc, 0);
+
+        const rows = ch.items.map((it, iIdx) => {
+          const lineTotal = (Number(it.unitPrice) || 0) * (Number(it.qty) || 0);
+          return `
+            <div class="p-3.5 rounded-2xl border border-cream-200 bg-cream-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${it.checked ? '' : 'opacity-50'}">
+              <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="toggleLedgerItem(${cIdx}, ${iIdx})"
+                  class="w-4 h-4 rounded-sm accent-emerald-600 shrink-0 cursor-pointer" />
+                <input type="text" value="${escapeHtml(it.name)}" onchange="updateLedgerField(${cIdx}, ${iIdx}, 'name', this.value)"
+                  class="w-full text-sm font-semibold text-slate-800 bg-transparent border-b border-transparent focus:border-emerald-500 focus:bg-white px-1 py-0.5 focus:outline-none" />
+              </div>
+
+              <div class="flex items-center justify-end gap-2 pl-6 sm:pl-0">
+                <div class="flex items-center bg-white border border-cream-200 rounded-xl px-2 py-1">
+                  <span class="text-xs text-slate-400 mr-1">$</span>
+                  <input type="number" min="0" step="any" value="${it.unitPrice}"
+                    oninput="updateLedgerField(${cIdx}, ${iIdx}, 'unitPrice', parseFloat(this.value) || 0, false)"
+                    onchange="updateLedgerField(${cIdx}, ${iIdx}, 'unitPrice', parseFloat(this.value) || 0, true)"
+                    class="w-16 text-right text-sm font-bold text-slate-800 focus:outline-none" />
+                </div>
+                <span class="text-xs text-slate-400">×</span>
+                <div class="flex items-center bg-white border border-cream-200 rounded-xl px-2 py-1">
+                  <input type="number" min="0" step="0.5" value="${it.qty}"
+                    oninput="updateLedgerField(${cIdx}, ${iIdx}, 'qty', parseFloat(this.value) || 0, false)"
+                    onchange="updateLedgerField(${cIdx}, ${iIdx}, 'qty', parseFloat(this.value) || 0, true)"
+                    class="w-12 text-center text-sm font-bold text-slate-800 focus:outline-none" />
+                  <span class="text-xs text-slate-500 ml-1">${escapeHtml(it.unit)}</span>
+                </div>
+                <div id="line-total-${cIdx}-${iIdx}" class="w-16 text-right font-bold text-sm text-slate-800">${formatMoney(lineTotal)}</div>
+                <button onclick="deleteLedgerItem(${cIdx}, ${iIdx})" class="w-7 h-7 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 flex items-center justify-center transition cursor-pointer">
+                  <i class="fa-solid fa-trash-can text-xs"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-3xl p-5 border border-cream-200 shadow-xs space-y-3">
+            <div class="flex items-center justify-between pb-3 border-b border-cream-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3 h-7 rounded-full" style="background-color: ${ch.color}"></span>
+                <h3 class="font-bold text-slate-800 text-base">${escapeHtml(ch.name)}</h3>
+                <span id="channel-sub-${cIdx}" class="text-xs font-bold px-2.5 py-0.5 rounded-full border ${ch.badgeClass}">月小計 ${formatMoney(sub)}</span>
+              </div>
+              <button onclick="addItemToChannel(${cIdx})" class="text-xs font-semibold text-emerald-700 hover:bg-emerald-50 px-2.5 py-1.5 rounded-xl transition cursor-pointer">
+                <i class="fa-solid fa-plus mr-1"></i>新增品項
+              </button>
+            </div>
+            <div class="space-y-2">${rows}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleLedgerItem(cIdx, iIdx) {
+      state.channels[cIdx].items[iIdx].checked = !state.channels[cIdx].items[iIdx].checked;
+      saveState();
+      renderBudgetLedger();
+      renderDashboard();
+    }
+
+    function updateLedgerField(cIdx, iIdx, field, val, shouldRerender = true) {
+      state.channels[cIdx].items[iIdx][field] = val;
+      saveState();
+      if (shouldRerender) {
+        if (field === 'unitPrice' || field === 'qty') renderBudgetLedger();
+      } else {
+        // 打字過程中只局部更新單行金額與通路小計，不重畫輸入框以免游標跳掉
+        const item = state.channels[cIdx].items[iIdx];
+        const lineEl = document.getElementById(`line-total-${cIdx}-${iIdx}`);
+        if (lineEl) {
+          lineEl.textContent = formatMoney((Number(item.unitPrice) || 0) * (Number(item.qty) || 0));
+        }
+        const subEl = document.getElementById(`channel-sub-${cIdx}`);
+        if (subEl) {
+          const sub = state.channels[cIdx].items.reduce((acc, it) => it.checked ? acc + (Number(it.unitPrice) || 0) * (Number(it.qty) || 0) : acc, 0);
+          subEl.textContent = `月小計 ${formatMoney(sub)}`;
+        }
+      }
+      renderDashboard();
+    }
+
+    function addItemToChannel(cIdx) {
+      state.channels[cIdx].items.push({
+        id: 'custom_' + Date.now(),
+        name: '自訂採買品項',
+        unitPrice: 50,
+        qty: 1,
+        unit: '份',
+        checked: true
+      });
+      saveState();
+      renderBudgetLedger();
+      renderDashboard();
+    }
+
+    function addCustomBudgetItem() {
+      addItemToChannel(1); // Default add to 菜市場
+      showToast('已於「菜市場」新增自訂品項');
+    }
+
+    function deleteLedgerItem(cIdx, iIdx) {
+      state.channels[cIdx].items.splice(iIdx, 1);
+      saveState();
+      renderBudgetLedger();
+      renderDashboard();
+    }
+
+    // =========================================================================
+    // 8. TABS, LINE EXPORT, MODAL & UTILS
+    // =========================================================================
+    function switchTab(tab) {
+      const panels = ['menu', 'fridge', 'shopping', 'budget'];
+      panels.forEach(p => {
+        const panelEl = document.getElementById(`panel-${p}`);
+        const btnEl = document.getElementById(`tab-btn-${p}`);
+        if (p === tab) {
+          panelEl.classList.remove('hidden');
+          btnEl.classList.add('nav-pill-active');
+          btnEl.classList.remove('text-slate-600');
+        } else {
+          panelEl.classList.add('hidden');
+          btnEl.classList.remove('nav-pill-active');
+          btnEl.classList.add('text-slate-600');
+        }
+      });
+      if (tab === 'shopping') renderLinkedShoppingList();
+      if (tab === 'fridge') {
+        renderFridgeChips();
+        recommendFridgeRecipes(true);
+      }
+    }
+
+    function exportLineShoppingList() {
+      const m = getBudgetMetrics();
+      const grouped = buildLinkedShoppingData();
+      const lines = [];
+      lines.push(`🤖【智能晚餐餐費與備餐清單】`);
+      lines.push(`月預算：$${m.budget.toLocaleString()}｜預計花費：$${m.totalSpent.toLocaleString()}（剩餘 $${m.remaining.toLocaleString()}）`);
+      lines.push(`每人每餐平均：$${m.perPersonMeal.toFixed(1)}`);
+      lines.push(`----------------------`);
+      lines.push(`🛒【本週分通路採買清單】`);
+
+      Object.keys(grouped).forEach(ch => {
+        if (grouped[ch].length > 0) {
+          lines.push(`■ ${ch}`);
+          grouped[ch].forEach(it => {
+            lines.push(`  □ ${it.item}（${it.qty}）`);
+          });
+        }
+      });
+
+      lines.push(`----------------------`);
+      lines.push(`🍽️【本週 7 天晚餐菜單】`);
+      state.weeklyMenu.forEach(d => {
+        lines.push(`・${d.day}：${d.title}（${d.staple}）`);
+      });
+
+      const text = lines.join('\n');
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製完整採買清單與菜單！可直接貼上 LINE');
+      } catch (e) {
+        showToast('複製失敗，請手動選取', true);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function openResetModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('modal-confirm-btn').onclick = () => {
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        saveState();
+        document.getElementById('optimizer-log').classList.add('hidden');
+        renderAll();
+        closeConfirmModal();
+        showToast('已重置為 $4,500 預設精算值');
+      };
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      document.getElementById('toast-icon').className = isError
+        ? 'fa-solid fa-circle-exclamation text-amber-400 shrink-0'
+        : 'fa-solid fa-circle-check text-emerald-400 shrink-0';
+
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/'/g, "\\'");
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderMenu();
+      renderFridgeChips();
+      recommendFridgeRecipes(true);
+      renderLinkedShoppingList();
+      renderBudgetLedger();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderAll);
+  </script>
+</body>
+</html>
